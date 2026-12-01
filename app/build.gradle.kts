@@ -87,7 +87,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     // Play Core (In-App Updates)
-    implementation(libs.play.core)
+    implementation(libs.play.app.update)
+    implementation(libs.play.app.update.ktx)
 
     // Testing
     testImplementation(libs.junit)

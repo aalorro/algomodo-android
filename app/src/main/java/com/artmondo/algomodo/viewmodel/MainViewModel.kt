@@ -182,7 +182,7 @@ class MainViewModel @Inject constructor(
      */
     fun checkForUpdates(force: Boolean = false) {
         viewModelScope.launch {
-            val info = updateCheckService.checkForUpdate(this, force)
+            val info = updateCheckService.checkForUpdate(force)
             if (info != null && info.isUpdateAvailable) {
                 _updateInfo.value = info
                 _showUpdateDialog.value = true
@@ -196,8 +196,10 @@ class MainViewModel @Inject constructor(
 
     fun onUpdateClick(activity: android.app.Activity) {
         val info = _updateInfo.value ?: return
-        if (updateCheckService.startUpdateFlow(activity, info.updateType)) {
-            _showUpdateDialog.value = false
+        viewModelScope.launch {
+            if (updateCheckService.startUpdateFlow(activity, info.updateType)) {
+                _showUpdateDialog.value = false
+            }
         }
     }
 

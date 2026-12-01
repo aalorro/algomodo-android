@@ -4,24 +4,18 @@ import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
-import com.google.android.play.core.appupdate.AppUpdateInfo
 import com.google.android.play.core.appupdate.AppUpdateManager
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
-import com.google.android.play.core.install.InstallState
-import com.google.android.play.core.install.InstallStateUpdatedListener
+import com.google.android.play.core.ktx.requestAppUpdateInfo
 import com.google.android.play.core.install.model.AppUpdateType
+import com.google.android.play.core.install.InstallState
 import com.google.android.play.core.install.model.InstallStatus
+import com.google.android.play.core.install.InstallStateUpdatedListener
 import com.google.android.play.core.install.model.UpdateAvailability
-import com.google.android.play.core.tasks.OnSuccessListener
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.util.concurrent.TimeUnit
 
 /**
  * Service for checking and managing Google Play Store updates using the
- * In-App Updates API.
+ * In-App Updates API (play-app-update:2.x).
  *
  * Supports both flexible (user can continue using app) and immediate
  * (full-screen, blocks until update) update flows.
@@ -43,22 +37,17 @@ class UpdateCheckService(private val context: Context) {
      * Checks if an update is available from the Play Store.
      * Uses a cached result if checked within the last 24 hours.
      *
-     * @param scope Coroutine scope for async execution
      * @param forceCheck If true, bypasses the 24-hour cache
      * @return UpdateInfo with availability details, or null if check failed
      */
-    suspend fun checkForUpdate(
-        scope: CoroutineScope,
-        forceCheck: Boolean = false
-    ): UpdateInfo? = withContext(Dispatchers.IO) {
+    suspend fun checkForUpdate(forceCheck: Boolean = false): UpdateInfo? {
         // Check cache first
         if (!forceCheck && !shouldCheckForUpdate()) {
-            return@withContext null
+            return null
         }
 
-        val deferred = CompletableDeferred<UpdateInfo>()
-
-        appUpdateManager.appUpdateInfo.addOnSuccessListener { appUpdateInfo ->
+        try {
+            val appUpdateInfo = appUpdateManager.requestAppUpdateInfo()
             val updateAvailable = appUpdateInfo.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE
             val updateType = if (updateAvailable) {
                 // Determine if flexible or immediate update is allowed
@@ -76,28 +65,17 @@ class UpdateCheckService(private val context: Context) {
             val currentVersion = getCurrentVersionName()
             val storeVersion = appUpdateInfo.availableVersionCode()?.toString() ?: currentVersion
 
-            deferred.complete(UpdateInfo(
+            val result = UpdateInfo(
                 isUpdateAvailable = updateAvailable,
                 updateType = updateType,
                 currentVersion = currentVersion,
                 storeVersion = storeVersion,
                 packageName = context.packageName
-            ))
-        }.addOnFailureListener { e ->
-            deferred.completeExceptionally(e)
-        }
-
-        try {
-            val result = deferred.await()
-            // Cache the check timestamp
-            if (result.isUpdateAvailable) {
-                // If update available, we might want to check more frequently
-                // but for now, just mark as checked
-            }
+            )
             saveLastCheckTimestamp()
-            result
+            return result
         } catch (e: Exception) {
-            null
+            return null
         }
     }
 
@@ -109,25 +87,23 @@ class UpdateCheckService(private val context: Context) {
      * @param updateType The type of update (FLEXIBLE or IMMEDIATE)
      * @return True if update flow started successfully
      */
-    fun startUpdateFlow(activity: Activity, updateType: UpdateType): Boolean {
+    suspend fun startUpdateFlow(activity: Activity, updateType: UpdateType): Boolean {
         return try {
-            val appUpdateInfoTask = appUpdateManager.appUpdateInfo
-            appUpdateInfoTask.addOnSuccessListener { appUpdateInfo ->
-                if (appUpdateInfo.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE) {
-                    val type = when (updateType) {
-                        UpdateType.FLEXIBLE -> AppUpdateType.FLEXIBLE
-                        UpdateType.IMMEDIATE -> AppUpdateType.IMMEDIATE
-                        else -> AppUpdateType.FLEXIBLE
-                    }
+            val appUpdateInfo = appUpdateManager.requestAppUpdateInfo()
+            if (appUpdateInfo.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE) {
+                val type = when (updateType) {
+                    UpdateType.FLEXIBLE -> AppUpdateType.FLEXIBLE
+                    UpdateType.IMMEDIATE -> AppUpdateType.IMMEDIATE
+                    else -> AppUpdateType.FLEXIBLE
+                }
 
-                    if (appUpdateInfo.isUpdateTypeAllowed(type)) {
-                        appUpdateManager.startUpdateFlowForResult(
-                            appUpdateInfo,
-                            type,
-                            activity,
-                            UPDATE_REQUEST_CODE
-                        )
-                    }
+                if (appUpdateInfo.isUpdateTypeAllowed(type)) {
+                    appUpdateManager.startUpdateFlowForResult(
+                        appUpdateInfo,
+                        type,
+                        activity,
+                        UPDATE_REQUEST_CODE
+                    )
                 }
             }
             true
