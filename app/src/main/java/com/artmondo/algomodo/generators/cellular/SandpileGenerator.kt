@@ -15,8 +15,8 @@ class SandpileGenerator : Generator {
     override val id = "cellular-sandpile"
     override val family = "cellular"
     override val styleName = "Sandpile"
-    override val definition = "Abelian sandpile model: grains of sand pile up and topple, producing self-organized fractal patterns."
-    override val algorithmNotes = "Grains are dropped at the center of the grid. When a cell's count reaches the threshold, it topples: it loses 'threshold' grains and each of its 4 orthogonal neighbors gains one. Toppling cascades create fractal boundary patterns. The grain count modulo the threshold maps to palette colors."
+    override val definition = "Abelian BTW sandpile model — grains dropped at one or more sites topple outward producing self-similar fractal patterns with power-law avalanche statistics"
+    override val algorithmNotes = "Any cell with ≥4 grains fires: it loses 4 grains and each cardinal neighbour gains 1 (boundary grains are lost). The toppling stack is maintained across animation frames to avoid O(N) re-scans. \"multi\" drop places grains at four quarter-grid sites simultaneously, breaking the four-fold symmetry and producing overlapping interference patterns. \"drift\" slowly orbits the drop point, carving a trail. The \"avalanche\" colour mode highlights recently toppled cells with a warm glow, revealing the instantaneous wavefront of each sand avalanche."
     override val supportsVector = false
     override val supportsAnimation = true
 
@@ -38,22 +38,37 @@ class SandpileGenerator : Generator {
         "colorMode" to "grain-count"
     )
 
-    // ---- Simulation cache: avoids re-running all topple cycles from scratch each frame ----
+    // ---- Simulation state cache (persisted across frames, like web version) ----
     private class SimState(
         val gridSize: Int,
         val seed: Int,
         val dropSite: String,
-        val dropRate: Int,
-        val hasToppleCount: Boolean,
-        val grid: IntArray,
+        val needsToppleCount: Boolean,
+        val grains: IntArray,
         val toppleCount: IntArray?,
-        var stepsDone: Int
-    )
+        val lastToppleStep: IntArray?,
+        val pendingStack: IntArray,
+        var stackTop: Int,
+        var totalDropped: Long,
+        var frameIndex: Int
+    ) {
+        companion object {
+            const val INITIAL_STACK_CAPACITY = 16384
+        }
+    }
 
     @Volatile private var cachedSim: SimState? = null
     @Volatile private var reusePixels: IntArray? = null
     @Volatile private var reuseGridColors: IntArray? = null
-    @Volatile private var reuseStack: IntArray? = null
+    @Volatile private var cachedNeighborOffsets: IntArray? = null
+    @Volatile private var reuseXMap: IntArray? = null
+
+    companion object {
+        private const val THRESHOLD = 4
+        private const val AVALANCHE_WINDOW = 60  // frames
+        private const val BATCH_SIZE = 1000      // grains per batch for static render
+        private const val STATIC_MAX_TOPLES = 100_000_000  // effectively unlimited for static
+    }
 
     override fun renderCanvas(
         canvas: Canvas,
@@ -64,114 +79,135 @@ class SandpileGenerator : Generator {
         quality: Quality,
         time: Float
     ) {
-        val dropRate = (params["grainsPerFrame"] as? Number)?.toInt() ?: 20
         val gridSize = (params["gridSize"] as? Number)?.toInt() ?: 128
         val totalGrains = (params["totalGrains"] as? Number)?.toInt() ?: 100000
+        val grainsPerFrame = (params["grainsPerFrame"] as? Number)?.toInt() ?: 20
         val maxTopples = (params["maxTopples"] as? Number)?.toInt() ?: 5000
         val dropSite = (params["dropSite"] as? String) ?: "center"
         val colorMode = (params["colorMode"] as? String) ?: "grain-count"
-        val threshold = 4
 
         val w = bitmap.width
         val h = bitmap.height
-        val baseSteps = ((totalGrains.toFloat() / dropRate.coerceAtLeast(1)) * (time * 0.1f + 1f)).toInt()
-        val targetSteps = when (quality) {
-            Quality.DRAFT -> (baseSteps * 0.05f).toInt().coerceAtLeast(1)
-            else -> baseSteps
-        }
         val totalCells = gridSize * gridSize
         val cx = gridSize / 2
         val cy = gridSize / 2
-        val needToppleHistory = colorMode == "topple-count"
-        val needAvalanche = colorMode == "avalanche"
         val lastIdx = gridSize - 1
 
-        // ---- Get or create simulation state (cache across frames) ----
+        // Determine if static render (time ≈ 0) or animation
+        val isStaticRender = time < 0.1f
+
+        // Cache neighbor offsets (4 per cell: left, right, up, down)
+        val neighborOffsets = cachedNeighborOffsets?.takeIf { it.size == totalCells * 4 } ?: IntArray(totalCells * 4) { idx ->
+            val cellIdx = idx / 4
+            val x = cellIdx % gridSize
+            val y = cellIdx / gridSize
+            when (idx % 4) {
+                0 -> if (x > 0) -1 else totalCells
+                1 -> if (x < lastIdx) 1 else totalCells
+                2 -> if (y > 0) -gridSize else totalCells
+                else -> if (y < lastIdx) gridSize else totalCells
+            }
+        }.also { cachedNeighborOffsets = it }
+
+        // ---- Get or create persistent simulation state ----
+        val needToppleHistory = colorMode == "topple-count" || colorMode == "avalanche"
+        val simKey = "$seed|$gridSize|$dropSite|$needToppleHistory"
         val sim = cachedSim?.takeIf {
             it.gridSize == gridSize && it.seed == seed &&
-                it.dropSite == dropSite && it.dropRate == dropRate &&
-                it.hasToppleCount == needToppleHistory &&
-                it.stepsDone <= targetSteps
+                it.dropSite == dropSite && it.needsToppleCount == needToppleHistory
         } ?: SimState(
-            gridSize, seed, dropSite, dropRate, needToppleHistory,
+            gridSize, seed, dropSite, needToppleHistory,
             IntArray(totalCells),
             if (needToppleHistory) IntArray(totalCells) else null,
-            0
+            if (needToppleHistory) IntArray(totalCells) else null,
+            IntArray(SimState.INITIAL_STACK_CAPACITY),
+            0, 0L, 0
         )
         cachedSim = sim
 
-        val grid = sim.grid
+        val grains = sim.grains
         val toppleCount = sim.toppleCount
+        val lastToppleStep = sim.lastToppleStep
+        val pendingStack = sim.pendingStack
 
-        // Pre-compute drop positions
-        val dropIndices: IntArray = when (dropSite) {
+        // Pre-compute drop sites for this frame
+        val dropSites: List<Int> = when (dropSite) {
             "multi" -> {
                 val q = gridSize / 4
-                intArrayOf(q * gridSize + q, q * gridSize + 3 * q, 3 * q * gridSize + q, 3 * q * gridSize + 3 * q)
+                listOf(
+                    q * gridSize + q,
+                    q * gridSize + 3 * q,
+                    3 * q * gridSize + q,
+                    3 * q * gridSize + 3 * q
+                )
             }
-            "drift" -> intArrayOf()
-            else -> {
-                val dx = (cx + (seed % 3) - 1).coerceIn(0, lastIdx)
-                val dy = (cy + ((seed / 3) % 3) - 1).coerceIn(0, lastIdx)
-                intArrayOf(dy * gridSize + dx)
+            "drift" -> {
+                val angle = (sim.frameIndex * 0.03f)
+                val r = gridSize * 0.18f
+                val dx = (cx + r * kotlin.math.cos(angle)).toInt().coerceIn(0, lastIdx)
+                val dy = (cy + r * kotlin.math.sin(angle)).toInt().coerceIn(0, lastIdx)
+                listOf(dy * gridSize + dx)
             }
-        }
-
-        // Reusable stack for toppling
-        val stackSize = 3 * maxTopples + dropRate + 16
-        val rs = reuseStack
-        val stack = if (rs != null && rs.size >= stackSize) rs else IntArray(stackSize).also { reuseStack = it }
-
-        // ---- Advance simulation from stepsDone to targetSteps ----
-        val recentlyToppled = if (needAvalanche) BooleanArray(totalCells) else null
-
-        for (step in sim.stepsDone until targetSteps) {
-            // Allow runInterruptible to cancel stale renders promptly
-            if (step and 0xFF == 0 && Thread.currentThread().isInterrupted) {
-                sim.stepsDone = step
-                return
-            }
-            var stackTop = 0
-            val isLastStep = step == targetSteps - 1
-
-            val driftIdx = if (dropSite == "drift") {
-                val angle = step * 0.05f
-                val r = gridSize / 6f
-                val dx = (cx + r * kotlin.math.cos(angle.toDouble())).toInt().coerceIn(0, lastIdx)
-                val dy = (cy + r * kotlin.math.sin(angle.toDouble())).toInt().coerceIn(0, lastIdx)
-                dy * gridSize + dx
-            } else -1
-
-            // Drop grains and seed the stack
-            for (d in 0 until dropRate) {
-                val dIdx = if (driftIdx >= 0) driftIdx else dropIndices[d % dropIndices.size]
-                grid[dIdx]++
-                if (grid[dIdx] >= threshold) {
-                    stack[stackTop++] = dIdx
-                }
-            }
-
-            // Topple using stack — O(topples) instead of O(gridSize²) per pass
-            var budget = maxTopples
-            while (stackTop > 0 && budget > 0) {
-                val idx = stack[--stackTop]
-                if (grid[idx] < threshold) continue
-                grid[idx] -= threshold
-                toppleCount?.let { it[idx]++ }
-                if (isLastStep) recentlyToppled?.let { it[idx] = true }
-                budget--
-
-                val x = idx % gridSize
-                val y = idx / gridSize
-                if (x > 0) { val n = idx - 1; grid[n]++; if (grid[n] >= threshold) stack[stackTop++] = n }
-                if (x < lastIdx) { val n = idx + 1; grid[n]++; if (grid[n] >= threshold) stack[stackTop++] = n }
-                if (y > 0) { val n = idx - gridSize; grid[n]++; if (grid[n] >= threshold) stack[stackTop++] = n }
-                if (y < lastIdx) { val n = idx + gridSize; grid[n]++; if (grid[n] >= threshold) stack[stackTop++] = n }
+            else -> { // center
+                listOf(cy * gridSize + cx)
             }
         }
-        sim.stepsDone = targetSteps
 
-        // ---- Phase 1: Compute color per grid cell ----
+        if (isStaticRender) {
+            // ---- STATIC RENDER: drop all grains in batches, topple to stability ----
+            var dropped = 0
+            while (dropped < totalGrains) {
+                val batch = minOf(BATCH_SIZE, totalGrains - dropped)
+                addAndTopple(grains, toppleCount, lastToppleStep, pendingStack, sim, dropSites, batch, STATIC_MAX_TOPLES, 0, neighborOffsets, totalCells)
+                dropped += batch
+            }
+            sim.totalDropped = dropped.toLong()
+        } else {
+            // ---- ANIMATION: progressive frame-by-frame ----
+            sim.frameIndex++
+            val maxT = maxTopples.coerceAtLeast(100)
+            addAndTopple(grains, toppleCount, lastToppleStep, pendingStack, sim, dropSites, grainsPerFrame, maxT, sim.frameIndex, neighborOffsets, totalCells)
+            sim.totalDropped += (grainsPerFrame * dropSites.size).toLong()
+        }
+
+        // ---- Build color LUTs (mirrors web version logic) ----
+        val palColors = palette.colorInts().toIntArray()
+
+        // Grain-count mode: 4 fixed palette-anchored colors (0,1,2,3 grains)
+        val grainColors = IntArray(4)
+        grainColors[0] = Color.rgb(10, 10, 14) // dark background
+        grainColors[1] = if (palColors.size > 0) palColors[0] else Color.rgb(60, 30, 120)
+        grainColors[2] = if (palColors.size > 1) palColors[palColors.size / 2] else Color.rgb(180, 90, 20)
+        grainColors[3] = if (palColors.size > 2) palColors[palColors.size - 1] else Color.rgb(240, 230, 80)
+
+        // Fractal mode: 4 grain levels mapped across full palette gradient
+        val fractalColors = IntArray(4)
+        if (palColors.size > 0) {
+            for (gc in 0..3) {
+                val t = gc / 3f
+                val scaled = t * (palColors.size - 1)
+                val i0 = scaled.toInt()
+                val i1 = minOf(palColors.size - 1, i0 + 1)
+                val frac = scaled - i0
+                val c0 = palColors[i0]
+                val c1 = palColors[i1]
+                val r = (Color.red(c0) + (Color.red(c1) - Color.red(c0)) * frac).toInt()
+                val g = (Color.green(c0) + (Color.green(c1) - Color.green(c0)) * frac).toInt()
+                val b = (Color.blue(c0) + (Color.blue(c1) - Color.blue(c0)) * frac).toInt()
+                fractalColors[gc] = Color.rgb(r, g, b)
+            }
+        } else {
+            for (gc in 0..3) fractalColors[gc] = grainColors[gc]
+        }
+
+        // Topple-count mode: log-scale across palette
+        var logMax = 1.0f
+        if (needToppleHistory && toppleCount != null) {
+            val maxTc = toppleCount.max().coerceAtLeast(1)
+            logMax = ln(maxTc.toFloat() + 1f)
+        }
+
+        // ---- Compute color per grid cell ----
         val gridColors: IntArray
         val rgc = reuseGridColors
         if (rgc != null && rgc.size >= totalCells) {
@@ -183,47 +219,54 @@ class SandpileGenerator : Generator {
 
         when (colorMode) {
             "fractal" -> {
-                val lut = IntArray(threshold) { i ->
-                    palette.lerpColor(i.toFloat() / (threshold - 1).coerceAtLeast(1))
-                }
                 for (i in 0 until totalCells) {
-                    gridColors[i] = lut[grid[i].coerceIn(0, threshold - 1)]
+                    val gc = grains[i].coerceIn(0, 3)
+                    gridColors[i] = fractalColors[gc]
                 }
             }
             "topple-count" -> {
                 val tc = toppleCount!!
-                val maxTc = tc.max().coerceAtLeast(1)
-                val logMax = ln(maxTc.toFloat() + 1f)
-                val palLut = IntArray(256) { i -> palette.lerpColor(i / 255f) }
                 for (i in 0 until totalCells) {
                     val v = tc[i]
-                    gridColors[i] = if (v == 0) Color.BLACK
-                    else palLut[(ln(v.toFloat() + 1f) / logMax * 255f).toInt().coerceIn(0, 255)]
+                    if (v == 0) {
+                        gridColors[i] = Color.rgb(10, 10, 14)
+                    } else {
+                        val t = ln(v.toFloat() + 1f) / logMax
+                        val scaled = minOf(1.0f, t) * (palColors.size - 1)
+                        val i0 = scaled.toInt()
+                        val i1 = minOf(palColors.size - 1, i0 + 1)
+                        val frac = scaled - i0
+                        val c0 = palColors[i0]
+                        val c1 = palColors[i1]
+                        val r = (Color.red(c0) + (Color.red(c1) - Color.red(c0)) * frac).toInt()
+                        val g = (Color.green(c0) + (Color.green(c1) - Color.green(c0)) * frac).toInt()
+                        val b = (Color.blue(c0) + (Color.blue(c1) - Color.blue(c0)) * frac).toInt()
+                        gridColors[i] = Color.rgb(r, g, b)
+                    }
                 }
             }
             "avalanche" -> {
-                val rt = recentlyToppled!!
-                val brightColor = palette.lerpColor(1f)
-                val grainLut = IntArray(threshold) { i ->
-                    if (i == 0) Color.BLACK
-                    else palette.lerpColor(i.toFloat() / (threshold - 1) * 0.5f)
-                }
+                val lt = lastToppleStep!!
                 for (i in 0 until totalCells) {
-                    gridColors[i] = if (rt[i]) brightColor
-                    else grainLut[grid[i].coerceIn(0, threshold - 1)]
+                    val gc = grains[i].coerceIn(0, 3)
+                    val base = grainColors[gc]
+                    val age = sim.frameIndex - lt[i]
+                    val glow = if (age < AVALANCHE_WINDOW) maxOf(0f, 1f - age.toFloat() / AVALANCHE_WINDOW) else 0f
+                    val r = minOf(255, (Color.red(base) + (255 - Color.red(base)) * glow * 0.9f).toInt())
+                    val g = minOf(255, (Color.green(base) + (255 - Color.green(base)) * glow * 0.7f).toInt())
+                    val b = minOf(255, (Color.blue(base) + (255 - Color.blue(base)) * glow * 0.3f).toInt())
+                    gridColors[i] = Color.rgb(r, g, b)
                 }
             }
-            else /* grain-count */ -> {
-                val lut = IntArray(threshold) { i ->
-                    if (i == 0) Color.BLACK else palette.lerpColor(i.toFloat() / (threshold - 1))
-                }
+            else -> { // grain-count
                 for (i in 0 until totalCells) {
-                    gridColors[i] = lut[grid[i].coerceIn(0, threshold - 1)]
+                    val gc = grains[i].coerceIn(0, 3)
+                    gridColors[i] = grainColors[gc]
                 }
             }
         }
 
-        // ---- Phase 2: Expand grid colors to full pixel array ----
+        // ---- Expand grid colors to full pixel array ----
         val pixels: IntArray
         val rp = reusePixels
         val pixelCount = w * h
@@ -234,7 +277,9 @@ class SandpileGenerator : Generator {
             reusePixels = pixels
         }
 
-        val xMap = IntArray(w) { (it * gridSize / w).coerceAtMost(lastIdx) }
+        val xMap = reuseXMap?.takeIf { it.size >= w } ?: IntArray(w) { (it * gridSize / w).coerceAtMost(lastIdx) }
+        if (xMap != reuseXMap) reuseXMap = xMap
+
         for (py in 0 until h) {
             val gy = (py * gridSize / h).coerceAtMost(lastIdx)
             val gridRow = gy * gridSize
@@ -246,6 +291,61 @@ class SandpileGenerator : Generator {
 
         bitmap.setPixels(pixels, 0, w, 0, 0, w, h)
         canvas.drawBitmap(bitmap, 0f, 0f, null)
+    }
+
+    // ---- Core toppling logic (mirrors web version's addAndTopple) ----
+    // Drops grains at sites, then topples using persistent stack with multi-topple.
+    // Returns number of topples performed.
+    private fun addAndTopple(
+        grains: IntArray,
+        toppleCount: IntArray?,
+        lastToppleStep: IntArray?,
+        pendingStack: IntArray,
+        sim: SimState,
+        dropSites: List<Int>,
+        amount: Int,
+        maxTopples: Int,
+        frameIndex: Int,
+        neighborOffsets: IntArray,
+        totalCells: Int
+    ): Int {
+        // Add grains to drop sites, push newly unstable cells to stack
+        for (site in dropSites) {
+            repeat(amount) {
+                grains[site]++
+                if (grains[site] >= THRESHOLD) {
+                    // Stack is pre-sized large enough (16384), just push
+                    pendingStack[sim.stackTop++] = site
+                }
+            }
+        }
+
+        // Process stack - topple ALL excess grains at once (multi-topple)
+        var topples = 0
+        while (sim.stackTop > 0 && topples < maxTopples) {
+            val idx = pendingStack[--sim.stackTop]
+            if (grains[idx] < THRESHOLD) continue
+
+            // Multi-topple: fire all complete sets of 4 grains at once
+            val fall = grains[idx] / THRESHOLD
+            grains[idx] -= fall * THRESHOLD
+
+            toppleCount?.let { it[idx] += fall }
+            lastToppleStep?.let { it[idx] = frameIndex }
+            topples += fall
+
+            // Fast neighbor updates using cached offsets
+            val baseOffset = idx * 4
+            var nbr = neighborOffsets[baseOffset]
+            if (nbr != totalCells) { val n = idx + nbr; grains[n]++; if (grains[n] >= THRESHOLD) pendingStack[sim.stackTop++] = n }
+            nbr = neighborOffsets[baseOffset + 1]
+            if (nbr != totalCells) { val n = idx + nbr; grains[n]++; if (grains[n] >= THRESHOLD) pendingStack[sim.stackTop++] = n }
+            nbr = neighborOffsets[baseOffset + 2]
+            if (nbr != totalCells) { val n = idx + nbr; grains[n]++; if (grains[n] >= THRESHOLD) pendingStack[sim.stackTop++] = n }
+            nbr = neighborOffsets[baseOffset + 3]
+            if (nbr != totalCells) { val n = idx + nbr; grains[n]++; if (grains[n] >= THRESHOLD) pendingStack[sim.stackTop++] = n }
+        }
+        return topples
     }
 
     override fun estimateCost(params: Map<String, Any>, quality: Quality): Float {

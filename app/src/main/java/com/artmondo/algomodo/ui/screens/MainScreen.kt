@@ -53,6 +53,8 @@ import com.artmondo.algomodo.generators.AspectRatio
 import com.artmondo.algomodo.core.registry.GeneratorRegistry
 import com.artmondo.algomodo.ui.components.*
 import com.artmondo.algomodo.ui.dialogs.*
+import com.artmondo.algomodo.core.update.UpdateInfo
+import com.artmondo.algomodo.core.update.UpdateType
 import com.artmondo.algomodo.ui.theme.AccentAmber
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
@@ -130,6 +132,8 @@ fun MainScreen(
     var showReportBug by remember { mutableStateOf(false) }
     var showOriginalImage by remember { mutableStateOf(false) }
     var showCustomPaletteDialog by remember { mutableStateOf(false) }
+    val showUpdateDialog by viewModel.showUpdateDialog.collectAsStateWithLifecycle()
+    val updateInfo by viewModel.updateInfo.collectAsStateWithLifecycle()
     var isCanvasExpanded by remember { mutableStateOf(false) }
     var showPresetSavedBubble by remember { mutableStateOf(false) }
 
@@ -990,6 +994,22 @@ fun MainScreen(
                 showCustomPaletteDialog = false
             }
         )
+    }
+
+    // Update dialog
+    if (showUpdateDialog) {
+        updateInfo?.let { info ->
+            UpdateDialog(
+                updateType = info.updateType,
+                currentVersion = info.currentVersion,
+                storeVersion = info.storeVersion,
+                onUpdateClick = {
+                    val activity = context as? android.app.Activity
+                    activity?.let { viewModel.onUpdateClick(it) }
+                },
+                onDismiss = { viewModel.dismissUpdateDialog() }
+            )
+        }
     }
 
     // Preset saved bubble overlay

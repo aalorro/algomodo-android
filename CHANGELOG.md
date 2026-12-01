@@ -2,10 +2,16 @@
 
 All notable changes to Algomodo will be documented in this file.
 
-## [2.3.0] - Android
+## [2.3.1] - Android
 
 ### New Features
 - **Forest Fire**: 4 fire-spread patterns (Classic, Inferno, Wind, Smolder) with distinct mechanics — von Neumann vs Moore neighborhoods, ember jumps, directional bias, probabilistic spread, and multi-step burn durations. 6 color modes (Classic, Palette, Heatmap, Infrared, Neon, Ember) with burn-age trail effects.
+
+### Cellular Automata Enhancements
+- **Sandpile (Abelian BTW)**: Complete rewrite matching web version — multi-topple (fires all complete grain sets at once), persistent toppling stack across frames (no O(N) re-scan), batch static rendering for instant snapshots, progressive animation with per-frame cap. Drop sites: center, multi (4 quarters), drift (orbiting). 4 color modes: grain-count (4 fixed palette-anchored), fractal (full palette gradient), topple-count (log-scale history), avalanche (60-frame glow decay on recent topples).
+- **Brian's Brain**: 4 neighborhood patterns — Moore (8N, classic gliders), Von Neumann (4N, diamond waves), Hex (6N, organic spirals), Cyclic (4-state Greenberg-Hastings, perfect spiral waves). 6 color modes: Classic, Palette, Neon, Plasma, Fire, Ocean. Fixed vonNeumann/hex differentiation and added guaranteed-visible seeding.
+- **Cellular Age Trails**: 9 outer-totalistic CA rules — Life (B3/S23), HighLife (B36/S23), Coral (B3/S45678), Maze (B3/S12345), Day&Night (B3678/S34678), Seeds (B2/S), Diamoeba (B5678/S5678), Anneal (B4678/S35678), Morley (B368/S245). Per-rule density tuning, maze erosion, fragile-rule re-seeding, stasis perturbation. 6 color modes: Palette, Heat, Ocean, Neon, Aurora, Mono. Fixed accumulation→color mapping (was inverted).
+- **Turing Patterns**: 4 reaction-diffusion models — Schnakenberg (classic spots), Gray-Scott (mitosis/worms), FitzHugh-Nagumo (excitable waves), Brusselator (oscillating fronts). Gradient and drift parameters, field range checking with auto-re-seed. 2 color modes: Palette, Binary. Optimized with pre-computed 9-point/5-point Laplacian stencils.
 
 ### Platform
 - Target SDK bumped to Android 16 (API 36) per Google Play policy.

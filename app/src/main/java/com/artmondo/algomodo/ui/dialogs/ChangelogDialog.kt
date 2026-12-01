@@ -18,6 +18,13 @@ fun ChangelogDialog(onDismiss: () -> Unit) {
         text = {
             Text(
                 text = """
+v2.3.1 (Android)
+Cellular Automata Enhancements:
+- Sandpile (Abelian BTW): complete rewrite — multi-topple, persistent stack across frames, batch static renders, progressive animation. Drop sites: center/multi/drift. 4 color modes: grain-count, fractal, topple-count, avalanche.
+- Brian's Brain: 4 patterns (Moore/Von Neumann/Hex/Cyclic), 6 color modes (Classic/Palette/Neon/Plasma/Fire/Ocean). Fixed vonNeumann/hex differentiation and guaranteed-visible seeding.
+- Cellular Age Trails: 9 CA rules (Life/HighLife/Coral/Maze/Day&Night/Seeds/Diamoeba/Anneal/Morley), 6 color modes (Palette/Heat/Ocean/Neon/Aurora/Mono). Fixed accumulation→color mapping.
+- Turing Patterns: 4 models (Schnakenberg/Gray-Scott/FitzHugh-Nagumo/Brusselator), 2 color modes (Palette/Binary), gradient+drift params, optimized Laplacian stencils.
+
 v2.3.0 (Android)
 New Features:
 - Forest Fire: 4 fire-spread patterns (Classic / Inferno / Wind / Smolder) with distinct mechanics and multi-step burn durations. 6 color modes (Classic / Palette / Heatmap / Infrared / Neon / Ember) with burn-age trail effects.
