@@ -103,7 +103,7 @@ Total number of distinct visual outcomes possible across all generators, given t
 | cellular-ising-model | 4×2 | 2^5 | — | 32 × 8 × 14 | 3,584 |
 | cellular-sandpile | 3×4 | 2^4 | — | 16 × 12 × 14 | 2,688 |
 | cellular-eden-growth | 2×4 | 2^4 | — | 16 × 8 × 14 | 1,792 |
-| cellular-cyclic-ca | 2 | 2^5 | — | 32 × 2 × 14 | 896 |
+| cellular-cyclic-ca | 4×8×6 | 2^5 | — | 16 × 8 × 6 × 14 | 10,752 |
 | cellular-forest-fire | 2 | 2^5 | — | 32 × 2 × 14 | 896 |
 | cellular-brians-brain | 2 | 2^4 | — | 16 × 2 × 14 | 448 |
 

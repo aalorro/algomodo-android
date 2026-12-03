@@ -27,8 +27,10 @@ import kotlin.math.sqrt
  * The fragment shader does a brute-force linear scan per pixel.
  *
  * Patterns: Random, Jittered Grid, Hex Grid, Square Grid, Phyllotaxis, Rings.
- * Colour modes: By Index (exact palette indexing — crisp), By Distance, By
- * Angle, Contour Rings (distance bands within each cell), Bipolar.
+ * Render Shading: Flat (solid fill), Cracked (dark cracks at boundaries), Mosaic
+ * (beveled 3D tiles — bright center/dark edge), Stained Glass (glowing centers),
+ * Crystal (angular facets via 4-fold cosine), Wireframe (edges only).
+ * Colour modes: By Index, By Distance, By Angle, Contour Rings, Bipolar, Edge.
  */
 class VoronoiCellsGenerator : GpuGenerator {
 
@@ -41,21 +43,27 @@ class VoronoiCellsGenerator : GpuGenerator {
         "GPU shader. Seed points (random, grid, hex, phyllotaxis or rings) and simplex-noise animation are " +
         "computed on the CPU and uploaded as a vec2 uniform array. Per pixel the fragment shader linearly " +
         "scans all points for the nearest and second-nearest, then maps to palette by index (exact, no " +
-        "gradient mixing), distance, angle, contour rings, or bipolar split. Borders are analytically " +
-        "antialiased with fwidth()."
+        "gradient mixing), distance, angle, contour rings, bipolar split, or edge-proximity banding. " +
+        "Optional render shading (cracked / mosaic / stained-glass / crystal / wireframe) modulates cell " +
+        "brightness using d1 (centre distance) and f2-f1 (boundary gap) for a faceted/tessellated look. " +
+        "Borders are analytically antialiased with fwidth()."
     override val supportsVector = false
     override val supportsAnimation = true
 
     override val parameterSchema = listOf(
         Parameter.NumberParam("Cell Count", "cellCount", ParamGroup.COMPOSITION, "", 5f, 200f, 1f, 40f),
-        Parameter.SelectParam("Pattern", "pattern", ParamGroup.COMPOSITION,
-            "Seed point placement layout",
+        Parameter.SelectParam("Seed Layout", "pattern", ParamGroup.COMPOSITION,
+            "Placement layout for seed points",
             listOf("Random", "Jittered Grid", "Hex Grid", "Square Grid", "Phyllotaxis", "Rings"),
             "Random"),
+        Parameter.SelectParam("Render Style", "renderStyle", ParamGroup.COMPOSITION,
+            "Flat: solid fill | Cracked: dark cracks at edges | Mosaic: beveled 3D tiles | Stained Glass: glowing centers | Crystal: angular facets | Wireframe: edges only",
+            listOf("Flat", "Cracked", "Mosaic", "Stained Glass", "Crystal", "Wireframe"), "Flat"),
         Parameter.SelectParam("Distance Metric", "distanceMetric", ParamGroup.GEOMETRY, "", listOf("Euclidean", "Manhattan", "Chebyshev"), "Euclidean"),
         Parameter.NumberParam("Border Width", "borderWidth", ParamGroup.GEOMETRY, "", 0f, 5f, 0.5f, 1f),
-        Parameter.SelectParam("Color Mode", "colorMode", ParamGroup.COLOR, "",
-            listOf("By Index", "By Distance", "By Angle", "Contour Rings", "Bipolar"),
+        Parameter.SelectParam("Color Mode", "colorMode", ParamGroup.COLOR,
+            "By Distance: crisp bands from center | By Angle: color wheel per cell | Random: random per-cell color | Edge: bands by boundary proximity",
+            listOf("By Index", "By Distance", "By Angle", "Contour Rings", "Bipolar", "Edge"),
             "By Index"),
         Parameter.NumberParam("Anim Speed", "animSpeed", ParamGroup.FLOW_MOTION, "", 0f, 2f, 0.05f, 0.4f),
         Parameter.NumberParam("Anim Amplitude", "animAmp", ParamGroup.FLOW_MOTION, "Drift distance as a fraction of average cell size", 0f, 1f, 0.05f, 0.2f)
@@ -64,6 +72,7 @@ class VoronoiCellsGenerator : GpuGenerator {
     override fun getDefaultParams(): Map<String, Any> = mapOf(
         "cellCount" to 40f,
         "pattern" to "Random",
+        "renderStyle" to "Flat",
         "distanceMetric" to "Euclidean",
         "borderWidth" to 1f,
         "colorMode" to "By Index",
@@ -80,6 +89,7 @@ class VoronoiCellsGenerator : GpuGenerator {
         val edgeWidth = (params["borderWidth"] as? Number)?.toFloat() ?: 1f
         val metric = (params["distanceMetric"] as? String) ?: "Euclidean"
         val colorMode = (params["colorMode"] as? String) ?: "By Index"
+        val renderStyle = (params["renderStyle"] as? String) ?: "Flat"
         val pattern = (params["pattern"] as? String) ?: "Random"
         val animSpeed = (params["animSpeed"] as? Number)?.toFloat() ?: 0.4f
         val animAmp = (params["animAmp"] as? Number)?.toFloat() ?: 0.2f
@@ -90,7 +100,16 @@ class VoronoiCellsGenerator : GpuGenerator {
             "By Angle" -> 2
             "Contour Rings" -> 3
             "Bipolar" -> 4
-            else -> 0
+            "Edge" -> 5
+            else -> 0 // By Index
+        }
+        val patternId = when (renderStyle) {
+            "Cracked" -> 1
+            "Mosaic" -> 2
+            "Stained Glass" -> 3
+            "Crystal" -> 4
+            "Wireframe" -> 5
+            else -> 0 // Flat
         }
 
         val rng = SeededRNG(seed)
@@ -107,6 +126,11 @@ class VoronoiCellsGenerator : GpuGenerator {
         GLES30.glUniform1i(GLES30.glGetUniformLocation(programId, "uMetric"), metricId)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(programId, "uEdgeWidth"), edgeWidth)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(programId, "uColorMode"), colorModeId)
+        // uPattern: brightness modulation pattern (0=flat, 1=cracked, 2=mosaic, 3=stained-glass, 4=crystal, 5=wireframe)
+        GLES30.glUniform1i(GLES30.glGetUniformLocation(programId, "uPattern"), patternId)
+        // Avg cell size for pattern scaling
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(programId, "uAvgCellSize"),
+            sqrt((width * height).toDouble() / max(1, numPoints)).toFloat())
     }
 
     /** Dispatch seed placement to the requested layout. */
@@ -236,7 +260,9 @@ class VoronoiCellsGenerator : GpuGenerator {
         ${VoronoiGlsl.GLSL_HELPERS}
 
         uniform float uEdgeWidth;
-        uniform int uColorMode;  // 0 index, 1 distance, 2 angle, 3 rings, 4 bipolar
+        uniform int uColorMode;   // 0=By Index, 1=By Distance, 2=By Angle, 3=Contour Rings, 4=Bipolar, 5=Edge
+        uniform int uPattern;     // 0=Flat, 1=Cracked, 2=Mosaic, 3=Stained Glass, 4=Crystal, 5=Wireframe
+        uniform float uAvgCellSize;
 
         out vec4 fragColor;
 
@@ -262,18 +288,18 @@ class VoronoiCellsGenerator : GpuGenerator {
             float f2Lin = (uMetric == 0) ? sqrt(f.y) : f.y;
 
             int idx = int(f.z + 0.5);
-            float avgCellSize = sqrt(uResolution.x * uResolution.y / max(float(uPointCount), 1.0));
+            float avgCellSize = uAvgCellSize;
+            float edgeGap = f2Lin - f1Lin;
 
-            // Compute cell colour first, then composite border with fwidth() AA for crispness.
+            // ── Compute cell colour based on color mode ──
             vec3 cellCol;
             if (uColorMode == 1) {
                 // By Distance — normalise against avg cell size
                 float t = clamp(f1Lin / avgCellSize, 0.0, 1.0);
                 cellCol = palette_color(t);
             } else if (uColorMode == 2) {
-                // By Angle — angle of the seed point relative to canvas center
-                vec2 sp = uPoints[idx];
-                vec2 d = sp - uResolution * 0.5;
+                // By Angle — angle of the seed point relative to its position
+                vec2 d = p - uPoints[idx];
                 float t = clamp((atan(d.y, d.x) + PI) * INV_TWO_PI, 0.0, 1.0);
                 cellCol = palette_color(t);
             } else if (uColorMode == 3) {
@@ -287,20 +313,52 @@ class VoronoiCellsGenerator : GpuGenerator {
             } else if (uColorMode == 4) {
                 // Bipolar — split cells two ways by index parity.
                 cellCol = ((idx & 1) == 0) ? uPalette[0] : uPalette[3];
+            } else if (uColorMode == 5) {
+                // Edge — colour by proximity to nearest boundary (edge gap).
+                float t = clamp(edgeGap / (avgCellSize * 0.35), 0.0, 1.0);
+                cellCol = palette_color(t);
             } else {
                 // By Index — exact palette, no interpolation. Crisp cell colours.
                 cellCol = palette_exact(idx);
             }
 
-            // Analytic anti-aliased border. f2-f1 -> ~0 at boundaries; smoothstep
-            // across one screen-pixel of derivative -> ~1 sub-pixel transition.
+            // ── Border compositing ──
             vec3 col = cellCol;
-            if (uEdgeWidth > 0.0) {
+            if (uEdgeWidth > 0.0 && uPattern == 0) {
+                // Only draw explicit borders when no render style is active
                 float diff = f2Lin - f1Lin;
                 float thresh = uEdgeWidth * 2.0;
                 float aa = max(fwidth(diff), 0.5);
                 float t = smoothstep(thresh - aa, thresh + aa, diff);
                 col = mix(vec3(0.0), cellCol, t);
+            }
+
+            // ── Pattern brightness modulation ──
+            if (uPattern != 0) {
+                float br = 1.0;
+                if (uPattern == 1) {
+                    // Cracked: dark cracks at edges → pt=0 at boundary, pt=1 at centre
+                    float pt = clamp(edgeGap / (avgCellSize * 0.15), 0.0, 1.0);
+                    br = pt * pt * 0.9 + 0.1;
+                } else if (uPattern == 2) {
+                    // Mosaic: beveled 3D — bright centre, dark edges
+                    float pt = clamp(f1Lin / (avgCellSize * 0.45), 0.0, 1.0);
+                    br = 1.0 - pt * 0.7;
+                } else if (uPattern == 3) {
+                    // Stained Glass: glowing centre, nearly black edges
+                    float pt = clamp(edgeGap / (avgCellSize * 0.5), 0.0, 1.0);
+                    br = 0.05 + sqrt(pt) * 0.95;
+                } else if (uPattern == 4) {
+                    // Crystal: angular facets via 4-fold cosine around seed point
+                    vec2 d = p - uPoints[idx];
+                    float ang = atan(d.y, d.x);
+                    br = 0.3 + (cos(ang * 4.0) * 0.5 + 0.5) * 0.7;
+                } else if (uPattern == 5) {
+                    // Wireframe: only edges lit, interior fully dark
+                    float pt = clamp(edgeGap / (avgCellSize * 0.15), 0.0, 1.0);
+                    br = 1.0 - pt;
+                }
+                col *= br;
             }
 
             fragColor = vec4(col, 1.0);
