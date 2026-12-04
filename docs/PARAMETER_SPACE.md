@@ -17,7 +17,7 @@ Total number of distinct visual outcomes possible across all generators, given t
 
 ## Grand Total
 
-### 303,582,720 distinct parameter configurations
+### 303,607,808 distinct parameter configurations
 
 ---
 
@@ -33,7 +33,7 @@ Total number of distinct visual outcomes possible across all generators, given t
 | Voronoi | 11 | 413,056 | 0.14% |
 | Noise | 7 | 384,384 | 0.13% |
 | Animation | 8 | 277,312 | 0.09% |
-| Procedural | 9 | 159,488 | 0.05% |
+| Procedural | 9 | 184,576 | 0.06% |
 | Image | 14 | 144,704 | 0.05% |
 | Text | 8 | 144,480 | 0.05% |
 
@@ -207,7 +207,7 @@ Fixed to 1 input image. Image selection is not a variable.
 | plotter-streamlines | 3×3×3 | 2^7 | — | 128 × 27 × 14 | 48,384 |
 | plotter-contour-topo | 3×3 | 2^7 | — | 128 × 9 × 14 | 16,128 |
 
-### Procedural (9 generators — 159,488 outcomes)
+### Procedural (9 generators — 184,576 outcomes)
 
 | Generator | Select | Number | Boolean | Formula | Outcomes |
 |-----------|--------|--------|---------|---------|----------|
@@ -218,7 +218,7 @@ Fixed to 1 input image. Image selection is not a variable.
 | procedural-field-particle | 4×4 | 2^6 | — | 64 × 16 × 14 | 14,336 |
 | procedural-audio-reactive | 8 | 2^5 | 2 | 64 × 8 × 14 | 7,168 |
 | procedural-displacement | 4 | 2^7 | — | 128 × 4 × 14 | 7,168 |
-| warp | 4 | 2^7 | — | 128 × 4 × 14 | 7,168 |
+| warp | 9 | 2^8 | — | 256 × 9 × 14 | 32,256 |
 | procedural-feedback-systems | 4 | 2^6 | — | 64 × 4 × 14 | 3,584 |
 
 ### Text (8 generators — 144,480 outcomes)

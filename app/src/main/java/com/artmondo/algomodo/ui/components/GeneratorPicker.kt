@@ -76,12 +76,21 @@ fun GeneratorPicker(
 
     Column(modifier = modifier.fillMaxWidth()) {
         // Family chips
-        Text(
-            text = "Families",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Row(
             modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
-        )
+        ) {
+            Text(
+                text = "Families",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "← scroll →",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+            )
+        }
 
         LazyRow(
             state = familyListState,
@@ -146,12 +155,21 @@ fun GeneratorPicker(
         Spacer(modifier = Modifier.height(8.dp))
 
         // Generator list header
-        Text(
-            text = if (selectedFamilyId == FAVORITES_FAMILY_ID) "Favorite Generators" else "Generators",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Row(
             modifier = Modifier.padding(start = 16.dp, bottom = 4.dp)
-        )
+        ) {
+            Text(
+                text = if (selectedFamilyId == FAVORITES_FAMILY_ID) "Favorite Generators" else "Generators",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "↑ scroll ↓",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+            )
+        }
 
         if (selectedFamilyId == FAVORITES_FAMILY_ID && generators.isEmpty()) {
             Text(

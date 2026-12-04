@@ -230,7 +230,7 @@ class BurningShipGenerator : GpuGenerator {
             float trapMin = 1e20;
             float dzr = 0.0; float dzi = 0.0;
 
-            bool trackDeriv = (uColorMode == 2);      // distance mode
+            bool trackDeriv = (uColorMode == 2) && (uShape == 0); // distance mode only for classic shape
             bool trackOrbit = (uInteriorMode != 0);   // orbit-glow or distance-fade
             bool trackTrap = (uColorMode == 3);       // orbit-trap mode
 
@@ -241,7 +241,7 @@ class BurningShipGenerator : GpuGenerator {
                 float azr = abs(zr);
                 float azi = abs(zi);
 
-                // Derivative for distance estimation
+                // Derivative for distance estimation (classic shape only)
                 if (trackDeriv) {
                     float newDzr = 2.0 * (azr * dzr - azi * dzi) + 1.0;
                     dzi = 2.0 * (azr * dzi + azi * dzr);
@@ -314,40 +314,54 @@ class BurningShipGenerator : GpuGenerator {
                 col = samplePalWrap(rawT);
             } else if (uColorMode == 2) { // distance
                 float mag = sqrt(zr2 + zi2);
-                float smoothIter = float(iter) + 1.0 - log(log(mag) / logBailout) / ln2;
+                mag = max(mag, 1.0001);
+                float logArg = max(log(mag) / logBailout, 1.0001);
+                float smoothIter = float(iter) + 1.0 - log(logArg) / ln2;
                 float maxIterF = float(uMaxIter);
                 float rawT = fract(max(0.0, smoothIter) / maxIterF * uColorCycles);
                 col = samplePalWrap(rawT);
 
-                // Boundary glow overlay
-                float dzMag = sqrt(dzr * dzr + dzi * dzi);
-                if (dzMag > 0.0) {
-                    float dist = mag * log(mag) / dzMag;
-                    float edgeT = exp(-dist * uViewZoom * 1.2);
-                    if (edgeT > 0.01) {
-                        col = mix(col, vec3(1.0), edgeT);
+                // Boundary glow overlay (classic shape only, where derivative is tracked)
+                if (uShape == 0) {
+                    float dzMag = sqrt(dzr * dzr + dzi * dzi);
+                    if (dzMag > 0.0) {
+                        float logMag = max(log(mag), 0.0001);
+                        float dist = mag * logMag / dzMag;
+                        float edgeT = exp(-dist * uViewZoom * 1.2);
+                        if (edgeT > 0.01) {
+                            col = mix(col, vec3(1.0), edgeT);
+                        }
                     }
                 }
             } else if (uColorMode == 4) { // zebra
                 float mag = sqrt(zr2 + zi2);
-                float smoothIter = float(iter) + 1.0 - log(log(mag) / logBailout) / ln2;
+                mag = max(mag, 1.0001);
+                float logArg = max(log(mag) / logBailout, 1.0001);
+                float smoothIter = float(iter) + 1.0 - log(logArg) / ln2;
                 float maxIterF = float(uMaxIter);
                 float base = fract(max(0.0, smoothIter) / maxIterF * uColorCycles);
-                float rawT = (float(iter & 1) == 1) ? base * 0.5 : 0.5 + base * 0.5;
+                float rawT = (float(iter & 1) == 1.0) ? base * 0.5 : 0.5 + base * 0.5;
                 col = samplePalWrap(rawT);
             } else if (uColorMode == 5) { // rings
                 float mag = sqrt(zr2 + zi2);
-                float rawT = fract(log(mag) * uColorCycles * 0.3);
+                mag = max(mag, 1.0001);
+                float logMag = max(log(mag), 0.0001);
+                float rawT = fract(logMag * uColorCycles * 0.3);
                 col = samplePalWrap(rawT);
             } else if (uColorMode == 6) { // electric
                 float mag = sqrt(zr2 + zi2);
-                float smoothIter = float(iter) + 1.0 - log(log(mag) / logBailout) / ln2;
+                mag = max(mag, 1.0001);
+                float logArg = max(log(mag) / logBailout, 1.0001);
+                float smoothIter = float(iter) + 1.0 - log(logArg) / ln2;
                 float angle = atan(zi, zr);
                 float rawT = fract(angle / 3.14159265 * 0.5 + 0.5 + smoothIter * 0.05);
                 col = samplePalWrap(rawT);
             } else { // smooth
                 float mag = sqrt(zr2 + zi2);
-                float smoothIter = float(iter) + 1.0 - log(log(mag) / logBailout) / ln2;
+                // Ensure mag > 1 to avoid log(0) or log(negative)
+                mag = max(mag, 1.0001);
+                float logArg = max(log(mag) / logBailout, 1.0001);
+                float smoothIter = float(iter) + 1.0 - log(logArg) / ln2;
                 float maxIterF = float(uMaxIter);
                 float rawT = fract(max(0.0, smoothIter) / maxIterF * uColorCycles);
                 col = samplePalWrap(rawT);

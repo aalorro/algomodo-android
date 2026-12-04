@@ -527,7 +527,7 @@ class RosettesGenerator : Generator {
                         val iStart = (seg * steps / nSeg)
                         val iEnd = min(steps, ((seg + 1) * steps / nSeg))
                         val hue = (((seg.toFloat() / nSeg) + L.toFloat() / layers) * 360f) % 360f
-                        paint.color = Color.HSVToColor(hue.toInt(), floatArrayOf(85f, 55f))
+                        paint.color = Color.HSVToColor(hue.toInt(), floatArrayOf(85f, 55f, 100f))
                         paint.alpha = 217 // ~0.85 * 255
                         val path = Path()
                         path.moveTo(curveX[iStart], curveY[iStart])
