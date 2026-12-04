@@ -17,7 +17,7 @@ Total number of distinct visual outcomes possible across all generators, given t
 
 ## Grand Total
 
-### 301,148,288 distinct parameter configurations
+### 301,335,552 distinct parameter configurations
 
 ---
 
@@ -29,7 +29,7 @@ Total number of distinct visual outcomes possible across all generators, given t
 | Geometry | 12 | 33,744,480 | 11.21% |
 | Graphs | 11 | 4,379,648 | 1.45% |
 | Cellular | 14 | 2,915,136 | 0.97% |
-| Fractals | 10 | 661,248 | 0.22% |
+| Fractals | 10 | 848,512 | 0.28% |
 | Voronoi | 11 | 413,056 | 0.14% |
 | Noise | 7 | 384,384 | 0.13% |
 | Animation | 8 | 277,312 | 0.09% |
@@ -68,7 +68,7 @@ Total number of distinct visual outcomes possible across all generators, given t
 | 114 | fractal-strange-attractor | fractals | 1,344 |
 | 115 | cellular-cyclic-ca | cellular | 896 |
 | 116 | cellular-forest-fire | cellular | 896 |
-| 117 | fractal-burning-ship | fractals | 896 |
+| 117 | fractal-multibrot | fractals | 1,792 |
 | 118 | cellular-brians-brain | cellular | 448 |
 
 ---
@@ -107,7 +107,7 @@ Total number of distinct visual outcomes possible across all generators, given t
 | cellular-forest-fire | 2 | 2^5 | — | 32 × 2 × 14 | 896 |
 | cellular-brians-brain | 2 | 2^4 | — | 16 × 2 × 14 | 448 |
 
-### Fractals (10 generators — 661,248 outcomes)
+### Fractals (10 generators — 848,512 outcomes)
 
 | Generator | Select | Number | Boolean | Formula | Outcomes |
 |-----------|--------|--------|---------|---------|----------|
@@ -120,7 +120,7 @@ Total number of distinct visual outcomes possible across all generators, given t
 | fractal-mandelbrot | 3 | 2^6 | — | 64 × 3 × 14 | 2,688 |
 | fractal-multibrot | — | 2^7 | — | 128 × 1 × 14 | 1,792 |
 | fractal-strange-attractor | 4×3 | 2^3 | — | 8 × 12 × 14 | 1,344 |
-| fractal-burning-ship | — | 2^6 | — | 64 × 1 × 14 | 896 |
+| fractal-burning-ship | 5×7×3 | 2^6 | 2 | 105 × 64 × 2 × 14 | 188,160 |
 
 ### Geometry (12 generators — 33,744,480 outcomes)
 
