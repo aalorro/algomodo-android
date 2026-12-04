@@ -2,6 +2,21 @@
 
 All notable changes to Algomodo will be documented in this file.
 
+## [2.4.0] - Android
+
+### New Features
+- **Metaball Cluster 3D**: new Texture parameter with 5 surface modes (matcap, fresnel, marble, cells, bands) rendered via GPU fragment shader.
+- **Harmonics**: new Pattern parameter with 6 fill styles (solid, striped, gradient, crosshatch, dotted, chevron).
+- **Rosettes**: expanded to 9 patterns, 5 rendering styles, and 7 animation modes.
+- **Burning Ship**: expanded to 5 shape variants (classic, celtic, buffalo, perpendicular, mandelbar), 7 color modes (smooth, bands, distance, orbit-trap, zebra, rings, electric), and 3 interior coloring modes.
+- **Cyclic CA**: 4 new neighborhood types added.
+- **Eden Growth & Voronoi Cells**: rendering and pattern enhancements.
+- **Warp**: expanded to 9 warp modes with new sharpness parameter.
+
+### Bug Fixes
+- **Burning Ship**: fixed shader NaN in smooth iteration coloring that caused blank renders.
+- **Generator Picker**: added scroll hint labels for family and generator lists.
+
 ## [2.3.1] - Android
 
 ### New Features
