@@ -17,7 +17,7 @@ Total number of distinct visual outcomes possible across all generators, given t
 
 ## Grand Total
 
-### 303,822,848 distinct parameter configurations
+### 309,313,536 distinct parameter configurations
 
 ---
 
@@ -25,13 +25,14 @@ Total number of distinct visual outcomes possible across all generators, given t
 
 | Family | Generators | Outcomes | Share |
 |--------|-----------|----------|-------|
-| Plotter | 14 | 257,924,352 | 85.58% |
-| Geometry | 12 | 36,206,688 | 12.01% |
-| Graphs | 11 | 4,379,648 | 1.45% |
-| Cellular | 14 | 2,915,136 | 0.97% |
-| Fractals | 10 | 848,512 | 0.28% |
-| Voronoi | 11 | 413,056 | 0.14% |
-| Noise | 7 | 384,384 | 0.13% |
+| Plotter | 14 | 257,924,352 | 83.39% |
+| Geometry | 12 | 36,206,688 | 11.70% |
+| Shader | 13 | 5,490,688 | 1.78% |
+| Graphs | 11 | 4,379,648 | 1.42% |
+| Cellular | 14 | 2,915,136 | 0.94% |
+| Fractals | 10 | 848,512 | 0.27% |
+| Voronoi | 11 | 413,056 | 0.13% |
+| Noise | 7 | 384,384 | 0.12% |
 | Animation | 8 | 277,312 | 0.09% |
 | Procedural | 9 | 184,576 | 0.06% |
 | Image | 14 | 144,704 | 0.05% |
@@ -87,6 +88,24 @@ Total number of distinct visual outcomes possible across all generators, given t
 | plasma-feedback | 4 | 2^7 | — | 128 × 4 × 14 | 7,168 |
 | kaleidoscope | 3×3 | 2^5 | — | 32 × 9 × 14 | 4,032 |
 | curl-fluid | 3 | 2^6 | — | 64 × 3 × 14 | 2,688 |
+
+### Shader (13 generators — 5,490,688 outcomes)
+
+| Generator | Select | Number | Boolean | Formula | Outcomes |
+|-----------|--------|--------|---------|---------|----------|
+| shader-mandelbulb | 6×4 | 2^12 | — | 24 × 4096 × 14 | 1,376,256 |
+| shader-infinite-lattice | 10×4 | 2^11 | — | 40 × 2048 × 14 | 1,146,880 |
+| shader-twisted-forms | 5×5 | 2^11 | — | 25 × 2048 × 14 | 716,800 |
+| shader-apollonian-spheres | 4 | 2^13 | — | 4 × 8192 × 14 | 458,752 |
+| shader-caustic-pool | 4 | 2^13 | — | 4 × 8192 × 14 | 458,752 |
+| shader-sdf-sculpt | 4 | 2^13 | — | 4 × 8192 × 14 | 458,752 |
+| shader-metaball-cluster-3d | 5 | 2^12 | — | 5 × 4096 × 14 | 286,720 |
+| shader-gray-scott-3d | 5 | 2^11 | — | 5 × 2048 × 14 | 143,360 |
+| shader-glass-garden | 4 | 2^11 | — | 4 × 2048 × 14 | 114,688 |
+| shader-heightfield-horizon | 4 | 2^11 | — | 4 × 2048 × 14 | 114,688 |
+| shader-crystal-cavern | — | 2^13 | — | 8192 × 14 | 114,688 |
+| shader-geodesic-3d | — | 2^12 | — | 4096 × 14 | 57,344 |
+| shader-tunnel-vision | 6×4 | 2^7 | — | 24 × 128 × 14 | 43,008 |
 
 ### Cellular (14 generators — 2,915,136 outcomes)
 

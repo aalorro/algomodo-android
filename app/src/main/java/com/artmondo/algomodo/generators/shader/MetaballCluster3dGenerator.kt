@@ -58,7 +58,10 @@ class MetaballCluster3dGenerator : GpuGenerator {
         Parameter.NumberParam("Motion Radius", "motionRadius", ParamGroup.FLOW_MOTION,
             "Orbital motion radius", 0.5f, 3f, 0.25f, 1.5f),
         Parameter.NumberParam("Audio React", "audioReact", ParamGroup.FLOW_MOTION,
-            "How strongly audio modulates the look", 0f, 1f, 0.05f, 0.5f)
+            "How strongly audio modulates the look", 0f, 1f, 0.05f, 0.5f),
+        Parameter.SelectParam("Texture", "texture", ParamGroup.TEXTURE,
+            "matcap: normal-based palette | fresnel: rim glow | marble: veined noise | cells: cellular pattern | bands: wave stripes",
+            listOf("matcap", "fresnel", "marble", "cells", "bands"), "matcap")
     )
 
     override fun getDefaultParams(): Map<String, Any> = mapOf(
@@ -73,7 +76,8 @@ class MetaballCluster3dGenerator : GpuGenerator {
         "ballCount" to 6f,
         "smoothness" to 1.5f,
         "motionRadius" to 1.5f,
-        "audioReact" to 0.5f
+        "audioReact" to 0.5f,
+        "texture" to "matcap"
     )
 
     override fun bindUniforms(
@@ -98,10 +102,21 @@ class MetaballCluster3dGenerator : GpuGenerator {
         val smoothness = (params["smoothness"] as? Float) ?: 1.5f
         val motionRadius = (params["motionRadius"] as? Float) ?: 1.5f
         val audioReact = (params["audioReact"] as? Float) ?: 0.5f
+        val textureStr = (params["texture"] as? String) ?: "matcap"
+        val textureMode = when (textureStr) {
+            "fresnel" -> 1
+            "marble" -> 2
+            "cells" -> 3
+            "bands" -> 4
+            else -> 0
+        }
 
         // Seed-driven phase offset so different seeds produce distinct ball
         // layouts/orbits without changing parameter semantics.
         val phaseOffset = ((seed and 0xFFFF) / 65535f) * (2f * Math.PI.toFloat())
+
+        // Seed-driven noise offset for texture modes (marble/cells/bands)
+        val noiseOffset = ((seed and 0x7FFF) / 32767f) * 100f
 
         val maxSteps = when (quality) {
             Quality.DRAFT -> 48
@@ -122,6 +137,8 @@ class MetaballCluster3dGenerator : GpuGenerator {
         GLES30.glUniform1f(GLES30.glGetUniformLocation(programId, "uMotionRadius"), motionRadius)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(programId, "uAudioReact"), audioReact)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(programId, "uPhase"), phaseOffset)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(programId, "uNoiseOffset"), noiseOffset)
+        GLES30.glUniform1i(GLES30.glGetUniformLocation(programId, "uTextureMode"), textureMode)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(programId, "uMaxSteps"), maxSteps)
     }
 
@@ -146,6 +163,8 @@ class MetaballCluster3dGenerator : GpuGenerator {
         uniform float uMotionRadius;
         uniform float uAudioReact;
         uniform float uPhase;
+        uniform float uNoiseOffset;
+        uniform int uTextureMode;
         uniform int uMaxSteps;
 
         out vec4 fragColor;
@@ -228,6 +247,65 @@ class MetaballCluster3dGenerator : GpuGenerator {
             );
         }
 
+        // ── 3D Value Noise (hash-based, output [0,1]) ──
+        float hash3(vec3 p) {
+            return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453123);
+        }
+
+        float noise3(vec3 p) {
+            vec3 i = floor(p);
+            vec3 f = fract(p);
+            vec3 u = f * f * (vec3(3.0) - 2.0 * f);
+            float n000 = hash3(i);
+            float n100 = hash3(i + vec3(1.0, 0.0, 0.0));
+            float n010 = hash3(i + vec3(0.0, 1.0, 0.0));
+            float n110 = hash3(i + vec3(1.0, 1.0, 0.0));
+            float n001 = hash3(i + vec3(0.0, 0.0, 1.0));
+            float n101 = hash3(i + vec3(1.0, 0.0, 1.0));
+            float n011 = hash3(i + vec3(0.0, 1.0, 1.0));
+            float n111 = hash3(i + vec3(1.0, 1.0, 1.0));
+            float x00 = mix(n000, n100, u.x);
+            float x10 = mix(n010, n110, u.x);
+            float x01 = mix(n001, n101, u.x);
+            float x11 = mix(n011, n111, u.x);
+            float y0 = mix(x00, x10, u.y);
+            float y1 = mix(x01, x11, u.y);
+            return mix(y0, y1, u.z);
+        }
+
+        float fbm3(vec3 p) {
+            float sum = 0.0;
+            float amp = 1.0;
+            for (int i = 0; i < 4; i++) {
+                sum += noise3(p) * amp;
+                p *= 2.0;
+                amp *= 0.5;
+            }
+            return sum;
+        }
+
+        // 3D Worley (cellular) using hash-driven feature points.
+        float worley3(vec3 p) {
+            vec3 ip = floor(p);
+            float minD = 10.0;
+            float secD = 10.0;
+            for (int di = -1; di <= 1; di++) {
+                for (int dj = -1; dj <= 1; dj++) {
+                    for (int dk = -1; dk <= 1; dk++) {
+                        vec3 cellCenter = ip + vec3(float(di), float(dj), float(dk));
+                        float h1 = hash3(cellCenter * 1.17 + vec3(uNoiseOffset));
+                        float h2 = hash3(cellCenter * 4.63 + vec3(uNoiseOffset * 1.3));
+                        float h3 = hash3(cellCenter * 2.89 + vec3(uNoiseOffset * 1.7));
+                        vec3 feat = cellCenter + vec3(h1, h2, h3) - vec3(0.5);
+                        float dist = length(p - feat);
+                        if (dist < minD) { secD = minD; minD = dist; }
+                        else if (dist < secD) { secD = dist; }
+                    }
+                }
+            }
+            return min(secD - minD, 1.0);
+        }
+
         void main() {
             vec2 uv = (gl_FragCoord.xy - 0.5 * uResolution) / uResolution.y;
 
@@ -265,25 +343,51 @@ class MetaballCluster3dGenerator : GpuGenerator {
                 vec3 v = normalize(ro - pHit);
 
                 // Diffuse + specular (Phong-ish).
-                // NB: must NOT name this `half` — `half` is a reserved keyword
-                // in GLSL ES 3.0 (reserved for future half-precision types)
-                // and using it as an identifier silently breaks the shader
-                // compile, which leaves the whole generator blank.
                 float diff = max(dot(n, ld), 0.0);
                 vec3 halfV = normalize(ld + v);
                 float spec = pow(max(dot(n, halfV), 0.0), 40.0);
                 float ambient = 0.2;
 
-                // Palette lookup driven by surface position and audio mid band.
-                float t01 = clamp(
-                    0.5 + 0.3 * (n.x + n.y) + 0.15 * uAudio.y * uAudioReact,
-                    0.0, 1.0
-                );
-                vec3 base = palette_color(t01);
+                // Compute colorT based on texture mode
+                float colorT;
+                if (uTextureMode == 1) {
+                    // Fresnel: Schlick approximation
+                    float cosTheta = abs(dot(n, v));
+                    float f0 = 0.04;
+                    colorT = f0 + (1.0 - f0) * pow(1.0 - cosTheta, 5.0);
+                } else if (uTextureMode == 2) {
+                    // Marble: FBM-warp of sin stripes
+                    float n3 = fbm3(pHit * 3.0 + vec3(uNoiseOffset));
+                    colorT = sin(pHit.x * 4.0 + pHit.y * 2.0 + n3 * 6.0) * 0.5 + 0.5;
+                } else if (uTextureMode == 3) {
+                    // Cells: Worley (cellular) pattern
+                    colorT = worley3(pHit * 4.0);
+                } else if (uTextureMode == 4) {
+                    // Bands: noise-modulated wave stripes
+                    float n3 = noise3(pHit * 2.0 + vec3(uNoiseOffset));
+                    colorT = sin(pHit.y * 8.0 + pHit.x * 3.0 + n3 * 3.0) * 0.5 + 0.5;
+                } else {
+                    // Matcap (default): normal-based palette lookup
+                    float nu = n.x * 0.5 + 0.5;
+                    float nv = n.y * 0.5 + 0.5;
+                    colorT = (nu + nv) * 0.5;
+                }
 
-                // Fresnel-style rim glow from highs.
-                float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-                vec3 rimCol = palette_color(0.85) * rim * (0.4 + 0.8 * uAudio.z * uAudioReact);
+                // Audio mid modulates surface palette offset for matcap
+                colorT = clamp(colorT + 0.15 * uAudio.y * uAudioReact, 0.0, 1.0);
+                vec3 base = palette_color(colorT);
+
+                // Fresnel mode adds extra rim glow on top
+                if (uTextureMode == 1) {
+                    float cosTheta = abs(dot(n, v));
+                    float rim = 1.0 - cosTheta;
+                    float rimPow = rim * rim * rim;
+                    base += vec3(rimPow * 0.4);
+                }
+
+                // Rim glow from audio highs (all modes)
+                float rim2 = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+                vec3 rimCol = palette_color(0.85) * rim2 * (0.4 * uAudio.z * uAudioReact);
 
                 col = base * (ambient + 0.65 * diff) + vec3(0.5) * spec + rimCol;
                 col *= uExposure;
