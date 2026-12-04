@@ -17,7 +17,7 @@ Total number of distinct visual outcomes possible across all generators, given t
 
 ## Grand Total
 
-### 303,607,808 distinct parameter configurations
+### 303,822,848 distinct parameter configurations
 
 ---
 
@@ -25,8 +25,8 @@ Total number of distinct visual outcomes possible across all generators, given t
 
 | Family | Generators | Outcomes | Share |
 |--------|-----------|----------|-------|
-| Plotter | 14 | 257,924,352 | 85.65% |
-| Geometry | 12 | 35,991,648 | 11.94% |
+| Plotter | 14 | 257,924,352 | 85.58% |
+| Geometry | 12 | 36,206,688 | 12.01% |
 | Graphs | 11 | 4,379,648 | 1.45% |
 | Cellular | 14 | 2,915,136 | 0.97% |
 | Fractals | 10 | 848,512 | 0.28% |
@@ -122,14 +122,14 @@ Total number of distinct visual outcomes possible across all generators, given t
 | fractal-strange-attractor | 4×3 | 2^3 | — | 8 × 12 × 14 | 1,344 |
 | fractal-burning-ship | 5×7×3 | 2^6 | 2 | 105 × 64 × 2 × 14 | 188,160 |
 
-### Geometry (12 generators — 33,744,480 outcomes)
+### Geometry (12 generators — 36,206,688 outcomes)
 
 | Generator | Select | Number | Boolean | Formula | Outcomes |
 |-----------|--------|--------|---------|---------|----------|
 | geo-superformula | 3×2×3 | 2^16 | 2 | 131072 × 18 × 14 | 33,030,144 |
 | geo-islamic | 3×4×5 | 2^6 | 2^3 | 512 × 60 × 14 | 430,080 |
 | lsystem | 7×3×3 | 2^6 | 2 | 128 × 63 × 14 | 112,896 |
-| geo-harmonics | 3 | 2^9 | 2 | 1024 × 3 × 14 | 43,008 |
+| geo-harmonics | 6×3 | 2^9 | 2 | 512 × 18 × 14 | 258,048 |
 | mst-web | 5×4×2 | 2^6 | — | 64 × 40 × 14 | 35,840 |
 | geo-truchet | 4×4×3×3 | 2^4 | — | 16 × 144 × 14 | 32,256 |
 | spirograph | 2×2×2 | 2^8 | — | 256 × 8 × 14 | 28,672 |
