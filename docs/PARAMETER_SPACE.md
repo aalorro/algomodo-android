@@ -17,7 +17,7 @@ Total number of distinct visual outcomes possible across all generators, given t
 
 ## Grand Total
 
-### 301,335,552 distinct parameter configurations
+### 303,582,720 distinct parameter configurations
 
 ---
 
@@ -26,7 +26,7 @@ Total number of distinct visual outcomes possible across all generators, given t
 | Family | Generators | Outcomes | Share |
 |--------|-----------|----------|-------|
 | Plotter | 14 | 257,924,352 | 85.65% |
-| Geometry | 12 | 33,744,480 | 11.21% |
+| Geometry | 12 | 35,991,648 | 11.94% |
 | Graphs | 11 | 4,379,648 | 1.45% |
 | Cellular | 14 | 2,915,136 | 0.97% |
 | Fractals | 10 | 848,512 | 0.28% |
@@ -133,7 +133,7 @@ Total number of distinct visual outcomes possible across all generators, given t
 | mst-web | 5×4×2 | 2^6 | — | 64 × 40 × 14 | 35,840 |
 | geo-truchet | 4×4×3×3 | 2^4 | — | 16 × 144 × 14 | 32,256 |
 | spirograph | 2×2×2 | 2^8 | — | 256 × 8 × 14 | 28,672 |
-| geo-rosettes | 3 | 2^8 | — | 256 × 3 × 14 | 10,752 |
+| geo-rosettes | 9×5×7 | 2^9 | — | 315 × 512 × 14 | 2,257,920 |
 | geo-moire | 4×3×3 | 2^4 | — | 16 × 36 × 14 | 8,064 |
 | chladni | 4×4 | 2^5 | — | 32 × 16 × 14 | 7,168 |
 | lissajous | — | 2^8 | — | 256 × 1 × 14 | 3,584 |
