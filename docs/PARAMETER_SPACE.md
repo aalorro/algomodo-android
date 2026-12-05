@@ -17,7 +17,7 @@ Total number of distinct visual outcomes possible across all generators, given t
 
 ## Grand Total
 
-### 301,148,288 distinct parameter configurations
+### 309,313,536 distinct parameter configurations
 
 ---
 
@@ -25,15 +25,16 @@ Total number of distinct visual outcomes possible across all generators, given t
 
 | Family | Generators | Outcomes | Share |
 |--------|-----------|----------|-------|
-| Plotter | 14 | 257,924,352 | 85.65% |
-| Geometry | 12 | 33,744,480 | 11.21% |
-| Graphs | 11 | 4,379,648 | 1.45% |
-| Cellular | 14 | 2,915,136 | 0.97% |
-| Fractals | 10 | 661,248 | 0.22% |
-| Voronoi | 11 | 413,056 | 0.14% |
-| Noise | 7 | 384,384 | 0.13% |
+| Plotter | 14 | 257,924,352 | 83.39% |
+| Geometry | 12 | 36,206,688 | 11.70% |
+| Shader | 13 | 5,490,688 | 1.78% |
+| Graphs | 11 | 4,379,648 | 1.42% |
+| Cellular | 14 | 2,915,136 | 0.94% |
+| Fractals | 10 | 848,512 | 0.27% |
+| Voronoi | 11 | 413,056 | 0.13% |
+| Noise | 7 | 384,384 | 0.12% |
 | Animation | 8 | 277,312 | 0.09% |
-| Procedural | 9 | 159,488 | 0.05% |
+| Procedural | 9 | 184,576 | 0.06% |
 | Image | 14 | 144,704 | 0.05% |
 | Text | 8 | 144,480 | 0.05% |
 
@@ -68,7 +69,7 @@ Total number of distinct visual outcomes possible across all generators, given t
 | 114 | fractal-strange-attractor | fractals | 1,344 |
 | 115 | cellular-cyclic-ca | cellular | 896 |
 | 116 | cellular-forest-fire | cellular | 896 |
-| 117 | fractal-burning-ship | fractals | 896 |
+| 117 | fractal-multibrot | fractals | 1,792 |
 | 118 | cellular-brians-brain | cellular | 448 |
 
 ---
@@ -88,6 +89,24 @@ Total number of distinct visual outcomes possible across all generators, given t
 | kaleidoscope | 3×3 | 2^5 | — | 32 × 9 × 14 | 4,032 |
 | curl-fluid | 3 | 2^6 | — | 64 × 3 × 14 | 2,688 |
 
+### Shader (13 generators — 5,490,688 outcomes)
+
+| Generator | Select | Number | Boolean | Formula | Outcomes |
+|-----------|--------|--------|---------|---------|----------|
+| shader-mandelbulb | 6×4 | 2^12 | — | 24 × 4096 × 14 | 1,376,256 |
+| shader-infinite-lattice | 10×4 | 2^11 | — | 40 × 2048 × 14 | 1,146,880 |
+| shader-twisted-forms | 5×5 | 2^11 | — | 25 × 2048 × 14 | 716,800 |
+| shader-apollonian-spheres | 4 | 2^13 | — | 4 × 8192 × 14 | 458,752 |
+| shader-caustic-pool | 4 | 2^13 | — | 4 × 8192 × 14 | 458,752 |
+| shader-sdf-sculpt | 4 | 2^13 | — | 4 × 8192 × 14 | 458,752 |
+| shader-metaball-cluster-3d | 5 | 2^12 | — | 5 × 4096 × 14 | 286,720 |
+| shader-gray-scott-3d | 5 | 2^11 | — | 5 × 2048 × 14 | 143,360 |
+| shader-glass-garden | 4 | 2^11 | — | 4 × 2048 × 14 | 114,688 |
+| shader-heightfield-horizon | 4 | 2^11 | — | 4 × 2048 × 14 | 114,688 |
+| shader-crystal-cavern | — | 2^13 | — | 8192 × 14 | 114,688 |
+| shader-geodesic-3d | — | 2^12 | — | 4096 × 14 | 57,344 |
+| shader-tunnel-vision | 6×4 | 2^7 | — | 24 × 128 × 14 | 43,008 |
+
 ### Cellular (14 generators — 2,915,136 outcomes)
 
 | Generator | Select | Number | Boolean | Formula | Outcomes |
@@ -103,11 +122,11 @@ Total number of distinct visual outcomes possible across all generators, given t
 | cellular-ising-model | 4×2 | 2^5 | — | 32 × 8 × 14 | 3,584 |
 | cellular-sandpile | 3×4 | 2^4 | — | 16 × 12 × 14 | 2,688 |
 | cellular-eden-growth | 2×4 | 2^4 | — | 16 × 8 × 14 | 1,792 |
-| cellular-cyclic-ca | 2 | 2^5 | — | 32 × 2 × 14 | 896 |
+| cellular-cyclic-ca | 4×8×6 | 2^5 | — | 16 × 8 × 6 × 14 | 10,752 |
 | cellular-forest-fire | 2 | 2^5 | — | 32 × 2 × 14 | 896 |
 | cellular-brians-brain | 2 | 2^4 | — | 16 × 2 × 14 | 448 |
 
-### Fractals (10 generators — 661,248 outcomes)
+### Fractals (10 generators — 848,512 outcomes)
 
 | Generator | Select | Number | Boolean | Formula | Outcomes |
 |-----------|--------|--------|---------|---------|----------|
@@ -120,20 +139,20 @@ Total number of distinct visual outcomes possible across all generators, given t
 | fractal-mandelbrot | 3 | 2^6 | — | 64 × 3 × 14 | 2,688 |
 | fractal-multibrot | — | 2^7 | — | 128 × 1 × 14 | 1,792 |
 | fractal-strange-attractor | 4×3 | 2^3 | — | 8 × 12 × 14 | 1,344 |
-| fractal-burning-ship | — | 2^6 | — | 64 × 1 × 14 | 896 |
+| fractal-burning-ship | 5×7×3 | 2^6 | 2 | 105 × 64 × 2 × 14 | 188,160 |
 
-### Geometry (12 generators — 33,744,480 outcomes)
+### Geometry (12 generators — 36,206,688 outcomes)
 
 | Generator | Select | Number | Boolean | Formula | Outcomes |
 |-----------|--------|--------|---------|---------|----------|
 | geo-superformula | 3×2×3 | 2^16 | 2 | 131072 × 18 × 14 | 33,030,144 |
 | geo-islamic | 3×4×5 | 2^6 | 2^3 | 512 × 60 × 14 | 430,080 |
 | lsystem | 7×3×3 | 2^6 | 2 | 128 × 63 × 14 | 112,896 |
-| geo-harmonics | 3 | 2^9 | 2 | 1024 × 3 × 14 | 43,008 |
+| geo-harmonics | 6×3 | 2^9 | 2 | 512 × 18 × 14 | 258,048 |
 | mst-web | 5×4×2 | 2^6 | — | 64 × 40 × 14 | 35,840 |
 | geo-truchet | 4×4×3×3 | 2^4 | — | 16 × 144 × 14 | 32,256 |
 | spirograph | 2×2×2 | 2^8 | — | 256 × 8 × 14 | 28,672 |
-| geo-rosettes | 3 | 2^8 | — | 256 × 3 × 14 | 10,752 |
+| geo-rosettes | 9×5×7 | 2^9 | — | 315 × 512 × 14 | 2,257,920 |
 | geo-moire | 4×3×3 | 2^4 | — | 16 × 36 × 14 | 8,064 |
 | chladni | 4×4 | 2^5 | — | 32 × 16 × 14 | 7,168 |
 | lissajous | — | 2^8 | — | 256 × 1 × 14 | 3,584 |
@@ -207,7 +226,7 @@ Fixed to 1 input image. Image selection is not a variable.
 | plotter-streamlines | 3×3×3 | 2^7 | — | 128 × 27 × 14 | 48,384 |
 | plotter-contour-topo | 3×3 | 2^7 | — | 128 × 9 × 14 | 16,128 |
 
-### Procedural (9 generators — 159,488 outcomes)
+### Procedural (9 generators — 184,576 outcomes)
 
 | Generator | Select | Number | Boolean | Formula | Outcomes |
 |-----------|--------|--------|---------|---------|----------|
@@ -218,7 +237,7 @@ Fixed to 1 input image. Image selection is not a variable.
 | procedural-field-particle | 4×4 | 2^6 | — | 64 × 16 × 14 | 14,336 |
 | procedural-audio-reactive | 8 | 2^5 | 2 | 64 × 8 × 14 | 7,168 |
 | procedural-displacement | 4 | 2^7 | — | 128 × 4 × 14 | 7,168 |
-| warp | 4 | 2^7 | — | 128 × 4 × 14 | 7,168 |
+| warp | 9 | 2^8 | — | 256 × 9 × 14 | 32,256 |
 | procedural-feedback-systems | 4 | 2^6 | — | 64 × 4 × 14 | 3,584 |
 
 ### Text (8 generators — 144,480 outcomes)

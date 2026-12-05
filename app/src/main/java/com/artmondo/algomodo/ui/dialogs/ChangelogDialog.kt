@@ -18,6 +18,27 @@ fun ChangelogDialog(onDismiss: () -> Unit) {
         text = {
             Text(
                 text = """
+v2.4.0 (Android)
+New Features:
+- Metaball Cluster 3D: new Texture parameter with 5 surface modes (matcap, fresnel, marble, cells, bands)
+- Harmonics: new Pattern parameter with 6 fill styles (solid, striped, gradient, crosshatch, dotted, chevron)
+- Rosettes: expanded to 9 patterns, 5 rendering styles, 7 animation modes
+- Burning Ship: 5 shape variants, 7 color modes, 3 interior coloring modes
+- Cyclic CA: 4 new neighborhood types
+- Warp: expanded to 9 warp modes with sharpness parameter
+- Eden Growth & Voronoi Cells: rendering enhancements
+
+Bug Fixes:
+- Burning Ship: fixed shader NaN causing blank renders
+- Generator Picker: added scroll hint labels
+
+v2.3.1 (Android)
+Cellular Automata Enhancements:
+- Sandpile (Abelian BTW): complete rewrite — multi-topple, persistent stack across frames, batch static renders, progressive animation. Drop sites: center/multi/drift. 4 color modes: grain-count, fractal, topple-count, avalanche.
+- Brian's Brain: 4 patterns (Moore/Von Neumann/Hex/Cyclic), 6 color modes (Classic/Palette/Neon/Plasma/Fire/Ocean). Fixed vonNeumann/hex differentiation and guaranteed-visible seeding.
+- Cellular Age Trails: 9 CA rules (Life/HighLife/Coral/Maze/Day&Night/Seeds/Diamoeba/Anneal/Morley), 6 color modes (Palette/Heat/Ocean/Neon/Aurora/Mono). Fixed accumulation→color mapping.
+- Turing Patterns: 4 models (Schnakenberg/Gray-Scott/FitzHugh-Nagumo/Brusselator), 2 color modes (Palette/Binary), gradient+drift params, optimized Laplacian stencils.
+
 v2.3.0 (Android)
 New Features:
 - Forest Fire: 4 fire-spread patterns (Classic / Inferno / Wind / Smolder) with distinct mechanics and multi-step burn durations. 6 color modes (Classic / Palette / Heatmap / Infrared / Neon / Ember) with burn-age trail effects.

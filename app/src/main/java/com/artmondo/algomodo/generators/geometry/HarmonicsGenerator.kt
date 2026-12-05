@@ -85,6 +85,14 @@ class HarmonicsGenerator : Generator {
             help = "Horizontal gap between tiles in pixels",
             min = 0f, max = 24f, step = 1f, default = 4f
         ),
+        Parameter.SelectParam(
+            name = "Pattern",
+            key = "pattern",
+            group = ParamGroup.TEXTURE,
+            help = "solid: flat fill | striped: diagonal lines | gradient: top-to-bottom blend | crosshatch: crossed diagonals | dotted: dot grid | chevron: V-shaped lines",
+            options = listOf("solid", "striped", "gradient", "crosshatch", "dotted", "chevron"),
+            default = "solid"
+        ),
         Parameter.BooleanParam(
             name = "Stroke",
             key = "stroke",
@@ -122,6 +130,7 @@ class HarmonicsGenerator : Generator {
         "amplitude" to 0.6f,
         "lean" to 15f,
         "frequency" to 1.5f,
+        "pattern" to "solid",
         "depth3d" to 0f,
         "gap" to 4f,
         "stroke" to true,
@@ -173,6 +182,7 @@ class HarmonicsGenerator : Generator {
         val gap = (params["gap"] as? Number)?.toFloat() ?: 4f
         val showStroke = (params["stroke"] as? Boolean) ?: true
         val colorMode = (params["colorMode"] as? String) ?: "height"
+        val pattern = (params["pattern"] as? String) ?: "solid"
         val animSpeed = (params["animSpeed"] as? Number)?.toFloat() ?: 0.3f
         val animAmp = (params["animAmp"] as? Number)?.toFloat() ?: 0.3f
 
@@ -312,8 +322,124 @@ class HarmonicsGenerator : Generator {
                 path.lineTo(trX, trY)
                 path.lineTo(tlX, tlY)
                 path.close()
-                fillPaint.color = faceColor
-                canvas.drawPath(path, fillPaint)
+
+                // Gradient fill within tile
+                if (pattern == "gradient") {
+                    val grad = android.graphics.LinearGradient(
+                        (tlX + trX) * 0.5f, tlY,
+                        (blX + brX) * 0.5f, blY,
+                        android.graphics.Color.rgb(
+                            min(255, (Color.red(faceColor) * 1.4f).toInt()),
+                            min(255, (Color.green(faceColor) * 1.4f).toInt()),
+                            min(255, (Color.blue(faceColor) * 1.4f).toInt())
+                        ),
+                        android.graphics.Color.rgb(
+                            max(0, (Color.red(faceColor) * 0.5f).toInt()),
+                            max(0, (Color.green(faceColor) * 0.5f).toInt()),
+                            max(0, (Color.blue(faceColor) * 0.5f).toInt())
+                        ),
+                        android.graphics.Shader.TileMode.CLAMP
+                    )
+                    fillPaint.shader = grad
+                    canvas.drawPath(path, fillPaint)
+                    fillPaint.shader = null
+                } else {
+                    fillPaint.color = faceColor
+                    canvas.drawPath(path, fillPaint)
+                }
+
+                // Pattern overlays (clipped to tile shape)
+                if (pattern != "solid" && pattern != "gradient") {
+                    canvas.save()
+                    // Clip to the parallelogram
+                    val clipPath = Path().apply {
+                        moveTo(blX, blY)
+                        lineTo(brX, brY)
+                        lineTo(trX, trY)
+                        lineTo(tlX, tlY)
+                        close()
+                    }
+                    canvas.clipPath(clipPath)
+
+                    val tileH = blY - tlY
+                    val leanAbs = abs(leanPx)
+                    val tileWFull = max(tileW, tileW + leanAbs)
+
+                    val patR = max(0, (Color.red(faceColor) * 0.2f).toInt())
+                    val patG = max(0, (Color.green(faceColor) * 0.2f).toInt())
+                    val patB = max(0, (Color.blue(faceColor) * 0.2f).toInt())
+                    val patternPaint = Paint().apply {
+                        style = Paint.Style.STROKE
+                        strokeWidth = 1f * (w / 1080f)
+                        color = android.graphics.Color.argb(153, patR, patG, patB) // 0.6 alpha
+                        isAntiAlias = quality != Quality.DRAFT
+                    }
+
+                    when (pattern) {
+                        "striped" -> {
+                            // Diagonal lines across the tile
+                            val spacing = max(4f, tileH * 0.12f)
+                            val patternPath = Path()
+                            val sStep = spacing.toInt()
+                            for (s in -tileWFull.toInt() .. (tileH + tileWFull).toInt() step sStep) {
+                                val sf = s.toFloat()
+                                patternPath.moveTo(blX - leanAbs, blY - sf)
+                                patternPath.lineTo(blX + tileWFull + leanAbs, blY - sf - tileWFull)
+                            }
+                            canvas.drawPath(patternPath, patternPaint)
+                        }
+                        "crosshatch" -> {
+                            // Two sets of diagonal lines
+                            val spacing = max(5f, tileH * 0.15f)
+                            val patternPath = Path()
+                            val sStep = spacing.toInt()
+                            for (s in -tileWFull.toInt() .. (tileH + tileWFull).toInt() step sStep) {
+                                val sf = s.toFloat()
+                                // Forward diagonal
+                                patternPath.moveTo(blX - leanAbs, blY - sf)
+                                patternPath.lineTo(blX + tileWFull + leanAbs, blY - sf - tileWFull)
+                                // Backward diagonal
+                                patternPath.moveTo(blX - leanAbs, blY - sf)
+                                patternPath.lineTo(blX + tileWFull + leanAbs, blY - sf + tileWFull)
+                            }
+                            canvas.drawPath(patternPath, patternPaint)
+                        }
+                        "dotted" -> {
+                            // Dot grid within the tile
+                            val spacing = max(5f, min(tileH, tileW) * 0.14f)
+                            val dotR = max(1.5f, spacing * 0.2f)
+                            val dotPaint = Paint().apply {
+                                style = Paint.Style.FILL
+                                color = android.graphics.Color.argb(128, patR, patG, patB) // 0.5 alpha
+                                isAntiAlias = quality != Quality.DRAFT
+                            }
+                            val sStep = spacing.toInt()
+                            for (dy in 0 until tileH.toInt() step sStep) {
+                                val vt = dy.toFloat() / tileH
+                                val leftEdge = tlX + (blX - tlX) * vt
+                                for (dx in 0 until tileWFull.toInt() step sStep) {
+                                    canvas.drawCircle(leftEdge + dx.toFloat(), tlY + dy.toFloat(), dotR, dotPaint)
+                                }
+                            }
+                        }
+                        "chevron" -> {
+                            // V-shaped chevron lines
+                            val spacing = max(5f, tileH * 0.14f)
+                            val midX = (blX + brX + tlX + trX) * 0.25f
+                            val patternPath = Path()
+                            val sStep = spacing.toInt()
+                            for (s in 0 until (tileH + spacing).toInt() step sStep) {
+                                val y = tlY + s.toFloat()
+                                val armLen = tileWFull * 0.5f + leanAbs
+                                patternPath.moveTo(midX - armLen, y + spacing * 0.5f)
+                                patternPath.lineTo(midX, y)
+                                patternPath.lineTo(midX + armLen, y + spacing * 0.5f)
+                            }
+                            canvas.drawPath(patternPath, patternPaint)
+                        }
+                    }
+                    canvas.restore()
+                }
 
                 if (showStroke) {
                     strokePaint.color = dimColor(faceColor, 0.25f)

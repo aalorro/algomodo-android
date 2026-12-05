@@ -2,6 +2,7 @@ package com.artmondo.algomodo.di
 
 import android.content.Context
 import androidx.room.Room
+import com.artmondo.algomodo.core.update.UpdateCheckService
 import com.artmondo.algomodo.data.db.AppDatabase
 import com.artmondo.algomodo.data.db.PresetDao
 import com.artmondo.algomodo.data.preferences.AppPreferences
@@ -38,5 +39,11 @@ object AppModule {
     @Singleton
     fun provideAppPreferences(@ApplicationContext context: Context): AppPreferences {
         return AppPreferences(context.dataStore)
+    }
+
+    @Provides
+    @Singleton
+    fun provideUpdateCheckService(@ApplicationContext context: Context): UpdateCheckService {
+        return UpdateCheckService(context)
     }
 }

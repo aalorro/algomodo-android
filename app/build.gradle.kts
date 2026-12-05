@@ -10,12 +10,16 @@ android {
     namespace = "com.artmondo.algomodo"
     compileSdk = 36
 
+    lint {
+        baseline = file("lint-baseline.xml")
+    }
+
     defaultConfig {
         applicationId = "com.artmondo.algomodo"
         minSdk = 26
         targetSdk = 36
-        versionCode = 25
-        versionName = "2.3.0"
+        versionCode = 27
+        versionName = "2.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -81,6 +85,10 @@ dependencies {
 
     // Serialization
     implementation(libs.kotlinx.serialization.json)
+
+    // Play Core (In-App Updates)
+    implementation(libs.play.app.update)
+    implementation(libs.play.app.update.ktx)
 
     // Testing
     testImplementation(libs.junit)

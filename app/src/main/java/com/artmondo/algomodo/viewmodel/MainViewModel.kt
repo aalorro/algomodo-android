@@ -12,6 +12,9 @@ import com.artmondo.algomodo.core.recipe.CanvasSettings
 import com.artmondo.algomodo.core.recipe.RecipeSerializer
 import com.artmondo.algomodo.core.registry.GeneratorRegistry
 import com.artmondo.algomodo.core.rng.SeededRNG
+import com.artmondo.algomodo.core.update.UpdateCheckService
+import com.artmondo.algomodo.core.update.UpdateInfo
+import com.artmondo.algomodo.core.update.UpdateType
 import com.artmondo.algomodo.data.db.PresetDao
 import com.artmondo.algomodo.data.db.PresetEntity
 import com.artmondo.algomodo.data.palettes.CuratedPalettes
@@ -79,7 +82,8 @@ data class MainUiState(
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val presetDao: PresetDao,
-    private val prefs: AppPreferences
+    private val prefs: AppPreferences,
+    private val updateCheckService: UpdateCheckService
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MainUiState())
@@ -102,6 +106,13 @@ class MainViewModel @Inject constructor(
 
     // Track recent generators to avoid consecutive repeats in surpriseMe()
     private val recentGeneratorIds = ArrayDeque<String>(8)
+
+    // Update check state
+    private val _updateInfo = MutableStateFlow<UpdateInfo?>(null)
+    val updateInfo: StateFlow<UpdateInfo?> = _updateInfo.asStateFlow()
+
+    private val _showUpdateDialog = MutableStateFlow(false)
+    val showUpdateDialog: StateFlow<Boolean> = _showUpdateDialog.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -142,6 +153,9 @@ class MainViewModel @Inject constructor(
                     _state.update { s -> s.copy(favoriteGeneratorIds = favorites) }
                 }
             }
+
+            // Check for app updates (with 24h cache)
+            launch { checkForUpdates() }
         }
 
         // Initialize with random generator and seed
@@ -159,6 +173,33 @@ class MainViewModel @Inject constructor(
             }
         } else {
             _state.update { it.copy(seed = randomSeed) }
+        }
+    }
+
+    /**
+     * Checks for app updates from the Play Store.
+     * Uses cached result if checked within the last 24 hours.
+     */
+    fun checkForUpdates(force: Boolean = false) {
+        viewModelScope.launch {
+            val info = updateCheckService.checkForUpdate(force)
+            if (info != null && info.isUpdateAvailable) {
+                _updateInfo.value = info
+                _showUpdateDialog.value = true
+            }
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        _showUpdateDialog.value = false
+    }
+
+    fun onUpdateClick(activity: android.app.Activity) {
+        val info = _updateInfo.value ?: return
+        viewModelScope.launch {
+            if (updateCheckService.startUpdateFlow(activity, info.updateType)) {
+                _showUpdateDialog.value = false
+            }
         }
     }
 

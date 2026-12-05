@@ -19,7 +19,11 @@
       "Bash(gh api:*)",
       "WebFetch(domain:github.com)",
       "WebSearch",
-      "Bash(do echo:*)"
+      "Bash(do echo:*)",
+      "Bash(git push:*)",
+      "Bash(unzip:*)",
+      "Bash(javap:*)",
+      "Bash(git:*)"
     ]
   }
 }
